@@ -40,6 +40,13 @@ const version = id => {
 export async function getUserData(_hash) {
   return remember((await call(API)).data);
 }
+// Direct links use this focused endpoint so a single document can render
+// without transferring every document in the member's workspace first.
+export async function getDoc(_hash, docId) {
+  const result = await call(`${API}?doc=${encodeURIComponent(docId)}`);
+  if (result.doc) versions.set(result.doc.id, result.doc.version);
+  return result.doc || null;
+}
 export async function getDocs(hash) { return (await getUserData(hash)).docs; }
 export async function createDoc(_hash, docData) {
   const result = await mutate(API, 'createDoc', docData);

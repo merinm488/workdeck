@@ -11,4 +11,5 @@ export const appArtwork = Object.freeze({
   kanban: '/icons/kanban512.png',
   blog: '/icons/blog512.png',
   minutes: '/icons/minutes512.png',
+  preview: '/preview/icon.svg',
 });

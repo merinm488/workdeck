@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { operations as extraMcpOperations } from '../holm/auth/mcp-extra-contract.js';
 import { buildThemeTokens, withSuiteTheme } from '../holm/auth/theme-build.mjs';
 import { appArtwork } from '../holm/auth/app-artwork.mjs';
+import { buildPreview, buildFilesViewer } from './build-preview.mjs';
 import { withSheetEditorTheme, withSharedSheetTheme } from '../holm/sheets/theme-build.mjs';
 import { withSheetAutosave } from '../holm/sheets/autosave-build.mjs';
 import { withSharedPageTitle } from '../holm/auth/page-title-build.mjs';
@@ -341,8 +342,11 @@ for (const [tag, href, title] of [
   landing = landing.replace(marker, marker + `<a class="lp-app-open"${openId} href="${openHref}">Open ${title} ↗</a>`);
 }
 const appsHeading = `<div class="lp-apps-heading"><div><div class="lp-section-index">01 / THE TOOLKIT</div><h2 id="lp-apps-title">Meet your <em>workspace.</em></h2><p>Different tools for different moments. Explore what belongs in your deck.</p></div><span class="lp-apps-count">11 tools · one home</span></div>`;
+// Preview is Holm-only and stateless; leave the legacy catalogue input untouched.
+const previewCard = `<article class="lp-app-card" style="--lp-color:#0d9488;--lp-tint:rgba(13,148,136,.12)"><span class="lp-app-icon lp-app-icon--pwa" data-icon="preview"><img src="${appArtwork.preview}" width="192" height="192" alt="" loading="lazy" decoding="async"></span><span class="lp-app-number">12</span><h3>Preview</h3><p>Explore documents, emails and archives locally. A new viewer to try, without changing your files.</p><span class="lp-app-tag">Open &amp; explore · Beta</span><a class="lp-app-open" href="/preview/">Open Preview ↗</a></article>`;
+landing = landing.replace('<div class="lp-app-end">', previewCard + '<div class="lp-app-end">');
 const appsToolbar = `<div class="lp-catalog-toolbar">
-                        <h1 id="lp-apps-title">All apps <span id="lp-apps-count">11</span></h1>
+                        <h1 id="lp-apps-title">All apps <span id="lp-apps-count">12</span></h1>
                         <div class="lp-catalog-controls">
                             <label class="lp-catalog-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><span class="lp-sr-only">Search apps</span><input id="lp-app-search" type="search" placeholder="Search apps" autocomplete="off"></label>
                             <div class="lp-view-switch" role="group" aria-label="App display">
@@ -621,7 +625,7 @@ self.addEventListener('fetch', e => {
   // Nested apps own their own service workers and caches. Never intercept
   // their navigations or assets from the site-wide landing worker.
   if (url.origin !== self.location.origin || e.request.method !== 'GET' || e.request.mode === 'navigate' ||
-      ['/docs/', '/sheets/', '/files/', '/todo/', '/calendar/', '/kanban/', '/minutes/', '/forms/', '/slides/', '/draw/', '/blog/'].some(path => url.pathname.startsWith(path)) ||
+      ['/docs/', '/sheets/', '/files/', '/todo/', '/calendar/', '/kanban/', '/minutes/', '/forms/', '/slides/', '/draw/', '/blog/', '/preview/'].some(path => url.pathname.startsWith(path)) ||
       url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/')) return;
   e.respondWith(fetch(e.request).catch(() => caches.match(e.request).then(r => r || Response.error())));
 });\n`);
@@ -790,8 +794,9 @@ for (const app of ['sheets', 'forms', 'slides', 'draw']) {
 cpSync(join(root, 'files/styles.css'), join(web, 'files/styles.css'));
 cpSync(join(root, 'files/icons'), join(web, 'files/icons'), { recursive: true });
 cpSync(join(root, 'holm/files/config.js'), join(web, 'files/config/config.js'));
-for (const file of ['auth.js', 'storage.js', 'main.js', 'viewer.js', 'uploads.js', 'vendor-esm.js'])
+for (const file of ['auth.js', 'storage.js', 'main.js', 'viewer.js', 'uploads.js', 'vendor-esm.js', 'file-viewer-bridge.js'])
   cpSync(join(root, 'holm/files', file), join(web, 'files/js', file));
+buildFilesViewer(root, join(web, 'files/file-viewer'));
 for (const file of ['themes.js', 'thumbs.js', 'pwa.js'])
   cpSync(join(root, 'files/js', file), join(web, 'files/js', file));
 for (const file of ['vendor-uppy.min.js', 'pdf.min.mjs', 'pdf.worker.min.mjs'])
@@ -892,4 +897,5 @@ cpSync(join(root, 'holm/draw/api.js'), join(output, 'api/draw.js'));
 cpSync(join(root, 'holm/files/api.js'), join(output, 'api/filebox.js'));
 cpSync(join(root, 'holm/blog/api.js'), join(output, 'api/blog.js'));
 cpSync(join(root, 'holm/blog/posts.js'), join(output, 'api/posts.js'));
-console.log(`Holm landing, account, Todo, Kanban, Minutes, Calendar, Docs, Sheets, Forms, Slides, Draw, Files and Blog package: ${output}`);
+buildPreview(root, join(web, 'preview'));
+console.log(`Holm landing, account, Todo, Kanban, Minutes, Calendar, Docs, Sheets, Forms, Slides, Draw, Files, Blog and Preview package: ${output}`);

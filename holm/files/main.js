@@ -1875,6 +1875,13 @@ function updateThemeLabel() {
 // ================================================
 
 async function init() {
+    // Resolve a shared Files hard link before waiting for the full manager
+    // listing. The preview renderer and its file bytes can then start while
+    // folders, tags and thumbnails load in the background.
+    const params = new URLSearchParams(window.location.search);
+    const loc = window.WDLinks ? WDLinks.parseLocation() : null;
+    const directFileId = (loc && loc.kind !== 'folder' && loc.id) || params.get('id');
+    const directFile = directFileId ? fileboxStorage.loadFileMeta(directFileId) : null;
     if (!(await fileboxAuth.verifySession())) {
         location.assign('/auth/login?redirect=' + encodeURIComponent(location.pathname + location.search));
         return;
@@ -1904,15 +1911,28 @@ async function init() {
         }
     });
 
+    // When this is a file hard link, mount its viewer as soon as metadata is
+    // available rather than serializing it behind /api/workdeck.
+    let directPreviewOpened = false;
+    if (directFile) {
+        const file = await directFile;
+        if (file) {
+            state.files = [file];
+            fileboxViewer.open(file);
+            directPreviewOpened = true;
+        }
+    }
+
     const ok = await loadUserData();
     if (!ok) {
-        revealApp();   // show the shell behind the "cannot reach server" note
+        if (!directPreviewOpened) revealApp(); // viewer reveals itself after its entry animation
         return;
     }
 
     fileboxThemeManager.applyFromServer(state.settings.theme);
     updateThemeLabel();
-    applyUrlState();
+    // The direct preview is already open; do not initialize it twice.
+    if (!directPreviewOpened) applyUrlState();
     render();
 }
 

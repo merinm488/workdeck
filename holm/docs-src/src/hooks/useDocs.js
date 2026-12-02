@@ -10,7 +10,7 @@ import * as db from '../lib/db';
  * - Create, update, delete tags
  * - Search functionality
  */
-export function useDocs(userHash) {
+export function useDocs(userHash, loadWorkspace = true) {
   const [docs, setDocs] = useState([]);
   const [tags, setTags] = useState([]);
   const [activeTag, setActiveTag] = useState(null); // null = All Docs view
@@ -45,6 +45,11 @@ export function useDocs(userHash) {
 
     setIsLoading(false);
   }, [userHash]);
+
+  // Used by deep links before the background workspace list has arrived.
+  // Keeping this separate prevents an individual document fetch from replacing
+  // the list state while the full response is still in flight.
+  const getDoc = useCallback((docId) => db.getDoc(userHash, docId), [userHash]);
 
   /**
    * Create a new doc
@@ -176,8 +181,8 @@ export function useDocs(userHash) {
 
   // Fetch data when user hash changes
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    if (loadWorkspace) fetchData();
+  }, [fetchData, loadWorkspace]);
 
   // Memoize filtered docs to avoid expensive filtering on every render
   const filteredDocs = useMemo(getFilteredDocs, [getFilteredDocs]);
@@ -191,6 +196,7 @@ export function useDocs(userHash) {
     hasLoaded,
     loadError,
     filteredDocs,
+    getDoc,
     setActiveTag,
     setSearchQuery,
     createDoc,

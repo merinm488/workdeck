@@ -1,0 +1,27 @@
+{
+  "name": "workdeck-preview",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@file-viewer/core": "3.3.7",
+    "@file-viewer/renderer-archive": "3.3.7",
+    "@file-viewer/renderer-email": "3.3.7",
+    "@file-viewer/renderer-image": "3.3.7",
+    "@file-viewer/renderer-media": "3.3.7",
+    "@file-viewer/renderer-pdf": "3.3.7",
+    "@file-viewer/renderer-ppt": "3.3.7",
+    "@file-viewer/renderer-pptx": "3.3.7",
+    "@file-viewer/renderer-spreadsheet": "3.3.7",
+    "@file-viewer/renderer-text": "3.3.7",
+    "@file-viewer/renderer-word": "3.3.7",
+    "@file-viewer/web": "3.3.7"
+  },
+  "devDependencies": {
+    "@file-viewer/vite-plugin": "3.3.7",
+    "vite": "6.4.6"
+  }
+}

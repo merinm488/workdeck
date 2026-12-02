@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob:; worker-src 'self'; frame-src 'self' blob:; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Preview — Workdeck</title>
+  <link rel="icon" type="image/svg+xml" href="/preview/icon.svg">
+  <script src="/js/suite-theme.js"></script>
+  <link rel="stylesheet" href="/suite-tokens.css">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="pv-header">
+    <a class="pv-home" href="/home" aria-label="Workdeck home"><img src="/icons/icon-192x192.png" width="30" height="30" alt=""><span>Workdeck</span></a>
+    <span class="pv-divider" aria-hidden="true">/</span>
+    <div class="pv-identity"><img src="/preview/icon.svg" width="28" height="28" alt=""><span>Preview</span><span class="pv-beta">Beta</span></div>
+    <nav class="pv-nav" aria-label="App navigation"><a href="/apps">All apps</a><button id="theme" type="button" aria-label="Switch theme">Light theme</button></nav>
+  </header>
+  <main class="pv-layout">
+    <aside class="pv-sidebar" aria-label="Preview controls">
+      <div class="pv-intro"><p class="pv-eyebrow">A closer look</p><h1>Open it.<br> Take a look.</h1><p>Documents, emails and archives, without leaving Workdeck.</p></div>
+      <button class="pv-primary" id="choose" type="button"><span aria-hidden="true">＋</span> Choose a file</button>
+      <input id="file" type="file" accept=".zip,.eml,.msg,.doc,.docx,.odt,.txt,.md" hidden>
+      <p class="pv-small">Or drop one anywhere on this page.<br>One file at a time · up to 25 MB</p>
+      <section class="pv-samples" aria-labelledby="samples-title">
+        <h2 id="samples-title">Try a sample</h2>
+        <button type="button" data-sample="welcome.docx"><span class="pv-filetype">DOCX</span><span>A project brief<small>Word document</small></span><span aria-hidden="true">↗</span></button>
+        <button type="button" data-sample="welcome.odt"><span class="pv-filetype">ODT</span><span>A simple note<small>OpenDocument text</small></span><span aria-hidden="true">↗</span></button>
+        <button type="button" data-sample="welcome.eml"><span class="pv-filetype">EML</span><span>A team update<small>Email with an attachment</small></span><span aria-hidden="true">↗</span></button>
+        <button type="button" data-sample="welcome.zip"><span class="pv-filetype">ZIP</span><span>A little collection<small>Browse files inside an archive</small></span><span aria-hidden="true">↗</span></button>
+      </section>
+      <section class="pv-privacy"><span aria-hidden="true">◇</span><div><h2>Stays on your device</h2><p>Files are opened in your browser. Nothing is uploaded, saved to Workdeck, or kept after you close this page.</p></div></section>
+      <p class="pv-credit">Powered by <a href="https://github.com/flyfish-dev/file-viewer" target="_blank" rel="noopener noreferrer">Flyfish File Viewer</a><br><a href="/preview/notices.txt" target="_blank" rel="noopener">Open-source notices</a></p>
+    </aside>
+    <section class="pv-workspace" aria-label="File preview" id="workspace">
+      <div class="pv-toolbar"><div class="pv-file-info"><strong id="filename">Your preview space</strong><span id="filemeta">Read-only · local files</span></div><button type="button" id="clear" hidden>Close file</button></div>
+      <div id="status" class="pv-status" role="status" aria-live="polite">Choose a file or try a sample to get started.</div>
+      <div id="empty" class="pv-empty">
+        <div class="pv-empty-art" aria-hidden="true"><span class="pv-paper pv-paper-back"></span><span class="pv-paper"><svg viewBox="0 0 80 90" fill="none"><path d="M20 25h22M20 35h35M20 45h18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="48" cy="60" r="12" stroke="currentColor" stroke-width="3"/><path d="m57 69 10 10" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg></span></div>
+        <h2>A window into your files.</h2><p>Drop a file here to explore what’s inside.<br>Your original stays exactly as it is.</p>
+        <div class="pv-formats" aria-label="Supported file extensions"><span>ZIP</span><span>EML / MSG</span><span>DOC / DOCX</span><span>ODT</span><span>TXT / MD</span></div>
+        <p class="pv-boundary">An early preview app, separate from Files.<br>Formatting may differ. ODT currently shows text, not full page layout.<br>PDF, spreadsheets and slides still open in <a href="/files/">Files</a>.</p>
+      </div>
+      <div id="error" class="pv-error" role="alert" hidden><h2>We couldn’t preview this file</h2><p id="error-message"></p><button type="button" id="retry">Try again</button><p class="pv-small">Your original file hasn’t been changed.</p></div>
+      <div id="viewer" hidden></div>
+    </section>
+  </main>
+  <div id="drop-overlay" class="pv-drop-overlay" hidden aria-hidden="true">Drop one file to preview</div>
+  <noscript><p class="pv-noscript">Enable JavaScript to preview files locally in your browser.</p></noscript>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

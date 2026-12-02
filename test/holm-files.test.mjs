@@ -91,6 +91,19 @@ test('Files uploads/reads are member-private; no access key, client path, or cac
   assert.equal((await json(handleWorkspace, bob)).body.data.files.length, 0);
 });
 
+test('Files direct-link metadata read returns only the requested member file', async () => {
+  const { member, json, upload } = fixture();
+  const alice = member('alice');
+  const first = (await upload(alice, { name: 'first.txt' })).body.file;
+  await upload(alice, { name: 'second.txt' });
+  const result = await json(handleFilebox, alice, 'GET', undefined, `/api/filebox?meta=${first.id}`);
+  assert.equal(result.status, 200);
+  assert.equal(result.body.file.id, first.id);
+  assert.equal(result.body.file.name, 'first.txt');
+  assert.equal(result.body.files, undefined);
+  assert.equal((await json(handleFilebox, alice, 'GET', undefined, '/api/filebox?meta=bad')).status, 404);
+});
+
 test('Files retries and post-commit lookups reuse one member-private upload', async () => {
   const { member, anon, json, upload } = fixture();
   const alice = member('alice'), bob = member('bob');
@@ -226,6 +239,9 @@ test('Holm Files retains original manager/viewers but removes key auth and uses 
     const viewer = readFileSync(join(dir, 'web/files/js/viewer.js'), 'utf8');
     assert.doesNotMatch(main, /getFileboxUserHash|sessionStorage|fbViewKeyBtn|fbKeyModal|fbSidebarClose/);
     assert.ok(viewer.includes("params.set('id', fileId)"));
+    assert.match(main, /fileboxStorage\.loadFileMeta\(directFileId\)/);
+    assert.match(main, /fileboxViewer\.open\(file\)/);
+    assert.match(readFileSync(new URL('../holm/files/storage.js', import.meta.url), 'utf8'), /\?meta=/);
     const window = { location: { origin: 'https://workdeck.test', pathname: '/home', search: '' } };
     vm.runInNewContext(readFileSync(join(dir, 'web/js/wd-links.js'), 'utf8'), { window, URL, URLSearchParams });
     const href = window.WDLinks.url('filebox', 'record_abcdef123');
