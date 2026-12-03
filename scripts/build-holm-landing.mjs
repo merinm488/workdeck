@@ -232,6 +232,14 @@ cutFiles('    <!-- Edit tags (multi-select over the shared suite tag pool) -->',
 filePage = filePage
   .replaceAll('https://releases.transloadit.com/uppy/v4.18.3/uppy.min.css', '/files/vendor-uppy.min.css')
   .replaceAll('https://releases.transloadit.com/uppy/v4.18.3/uppy.min.js', '/files/js/vendor-uppy.min.js')
+  .replace(/\s*<link rel="stylesheet" href="https:\/\/cdn\.jsdelivr\.net\/npm\/(?:photoswipe@5\.4\.4\/dist\/photoswipe\.css|@highlightjs\/cdn-assets@11\.12\.0\/styles\/github(?:-dark)?\.min\.css|video\.js@8\.24\.1\/dist\/video-js\.css)"[^>]*>/g, '')
+  .replace(/\s*<script type="module" src="js\/(?:vendor-esm|file-viewer-bridge)\.js"><\/script>/g, '')
+  .replace(/\s*<script src="js\/thumbs\.js"><\/script>/g, '')
+  // File Viewer owns all inline previews. The former Files preview and
+  // thumbnail stack pulled several large CDN libraries on every home visit,
+  // even when nobody opened or uploaded a file. Keep only Uppy, which the
+  // upload control needs, and lazy-load File Viewer when a preview is opened.
+  .replace(/\s*<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/(?:browser-image-compression@2\.0\.2\/dist\/browser-image-compression\.js|jszip@3\.10\.1\/dist\/jszip\.min\.js|docx-preview@0\.4\.1\/dist\/docx-preview\.min\.js|xlsx@0\.18\.5\/dist\/xlsx\.full\.min\.js|papaparse@5\.7\.0\/papaparse\.min\.js|marked@18\.0\.14\/lib\/marked\.umd\.js|dompurify@3\.4\.16\/dist\/purify\.min\.js|@highlightjs\/cdn-assets@11\.12\.0\/highlight\.min\.js|video\.js@8\.24\.1\/dist\/video\.min\.js)"><\/script>/g, '')
   .replaceAll('[a-z0-9]{14,}', '[A-Za-z0-9_-]{8,128}');
 let blogPage = readFileSync(join(root, 'blog/index.html'), 'utf8');
 const cutBlog = (start, end) => {
@@ -794,12 +802,14 @@ for (const app of ['sheets', 'forms', 'slides', 'draw']) {
 cpSync(join(root, 'files/styles.css'), join(web, 'files/styles.css'));
 cpSync(join(root, 'files/icons'), join(web, 'files/icons'), { recursive: true });
 cpSync(join(root, 'holm/files/config.js'), join(web, 'files/config/config.js'));
-for (const file of ['auth.js', 'storage.js', 'main.js', 'viewer.js', 'uploads.js', 'vendor-esm.js', 'file-viewer-bridge.js'])
+for (const file of ['auth.js', 'storage.js', 'main.js', 'viewer.js', 'uploads.js', 'file-viewer-bridge.js'])
   cpSync(join(root, 'holm/files', file), join(web, 'files/js', file));
 buildFilesViewer(root, join(web, 'files/file-viewer'));
-for (const file of ['themes.js', 'thumbs.js', 'pwa.js'])
+for (const file of ['themes.js', 'pwa.js'])
   cpSync(join(root, 'files/js', file), join(web, 'files/js', file));
-for (const file of ['vendor-uppy.min.js', 'pdf.min.mjs', 'pdf.worker.min.mjs'])
+// Legacy thumbnail/PDF bundles are no longer loaded by Files. File Viewer
+// supplies self-hosted format renderers only when the member opens a preview.
+for (const file of ['vendor-uppy.min.js'])
   cpSync(join(root, 'holm/files', file), join(web, 'files/js', file));
 for (const file of ['vendor-uppy.min.css', 'UPPY-LICENSE.txt', 'PDFJS-LICENSE.txt'])
   cpSync(join(root, 'holm/files', file), join(web, 'files', file));

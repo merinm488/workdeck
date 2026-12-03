@@ -26,7 +26,9 @@ export function mountFilesViewer(host, file, theme, onStateChange, chrome) {
     options: {
       locale: 'en-US', theme, styleIsolation: 'shadow', rendererMode: 'replace',
       renderers: filesRenderers,
-      toolbar: { position: 'top-right' },
+      // 'top-right' is not a supported position: it silently floats PDFs at
+      // bottom-right. Use the explicit shared top placement for every renderer.
+      toolbar: { position: 'top-center' },
       pdf: { assetBaseUrl: ASSETS },
       // Spreadsheet's worker creates a blob module worker internally, which is
       // prohibited by Holm's production CSP. Its bounded main-thread parser is

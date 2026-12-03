@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile, stat, mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { assertFilesToolbarLayout, assertFilesPrintMenu } from './helpers/files-toolbar.mjs';
 import { filesPreviewFixtures } from './fixtures/files-preview.mjs';
 const playwright = await import(process.env.PLAYWRIGHT_PATH || 'playwright');
 const engine = process.env.FILES_VIEWER_BROWSER || 'chromium';
@@ -27,9 +28,9 @@ const origin = process.env.WORKDECK_UI_ORIGIN || `http://127.0.0.1:${server.addr
 const browser = await playwright[engine].launch({headless:true});
 await mkdir('/tmp/workdeck-format-audit',{recursive:true});
 try {
-  for (const width of [1280,390]) {
+  for (const width of (process.env.FILES_AUDIT_WIDTHS || '1280,390').split(',').map(Number)) {
     const theme = width === 1280 ? 'light' : 'dark';
-    const context = await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});
+    const context = await browser.newContext({viewport:{width,height:Number(process.env.FILES_AUDIT_HEIGHT || 900)},serviceWorkers:'block'});
     await context.addInitScript(() => {
       const Worker = window.Worker;
       window.Worker = class SafeWorker extends Worker {
@@ -54,10 +55,11 @@ try {
     const page = await context.newPage();
     const errors=[],failed=[],requests=[];
     page.on('pageerror',error => {
-      if (!/localStorage.*sandboxed.*allow-same-origin|The operation is insecure\.|service.?worker.*sandboxed.*allow-same-origin|Failed to read the 'serviceWorker' property|^ResizeObserver loop/.test(error.message)) errors.push(error.message);
+      if (!/localStorage.*sandboxed.*allow-same-origin|The operation is insecure\.|service.?worker.*sandboxed.*allow-same-origin|Failed to read the 'serviceWorker' property|^ResizeObserver loop/i.test(error.message)) errors.push(error.message);
     });
     page.on('response',response => { if (response.status()>=400 && response.url().includes('/files/file-viewer/')) failed.push(response.url()); });
     page.on('request',request => requests.push(request.url()));
+    await page.route('**/api/users?thumbs=*', route => route.abort('failed'));
     page.on('console',message => { if (['error','warning'].includes(message.type())) console.error('BROWSER:',message.type(),message.text()); });
     try {
       await page.goto(origin+'/files/',{waitUntil:'domcontentloaded',timeout:60000});
@@ -146,6 +148,36 @@ try {
         } else if (fixture.text && fixture.family!=='pdf') await body.getByText(fixture.text,{exact:false}).first().waitFor();
         if (fixture.family==='pdf') assert.ok(requests.some(url=>url.includes('/vendor/pdf/pdf.worker.mjs')));
         if (fixture.name.endsWith('.pptx')) assert.ok(requests.some(url=>url.includes('/vendor/pptx/pptx.worker.js')));
+        await assertFilesToolbarLayout(page, fixture.name);
+        await assertFilesPrintMenu(page, fixture.name);
+        if (fixture.family === 'pdf') {
+          const search = toolbar.locator('input[type="search"]');
+          await search.fill('Format audit');
+          await search.press('Enter');
+          await page.waitForFunction(() => window.fileboxViewer.fileViewerController.getSearchState()?.total > 0);
+          assert.equal(await search.evaluate(el => el.getRootNode().activeElement === el), true, 'search retains focus after regrouping');
+          const zoom = toolbar.getByRole('button', {name:'Zoom in', exact:true});
+          if (await zoom.isEnabled()) {
+            const before = await page.evaluate(() => window.fileboxViewer.fileViewerController.getZoomState()?.scale);
+            await zoom.click();
+            await page.waitForFunction(before => window.fileboxViewer.fileViewerController.getZoomState()?.scale !== before, before);
+          }
+          await assertFilesToolbarLayout(page, fixture.name + ' after search/zoom');
+          const scrolled = await body.locator('.pdf-wrapper').evaluate(el => {
+            el.scrollTop = 200;
+            return el.scrollTop;
+          });
+          assert.ok(scrolled > 0, 'multi-page PDF actually scrolls');
+          await assertFilesToolbarLayout(page, fixture.name + ' after scroll');
+          // Resizing the same open viewer must not lose controls or change its
+          // toolbar placement, even across the desktop/mobile layout boundary.
+          const viewport = page.viewportSize();
+          for (const resizeWidth of [320, 1101]) {
+            await page.setViewportSize({ ...viewport, width: resizeWidth });
+            await assertFilesToolbarLayout(page, fixture.name + ' resized to ' + resizeWidth);
+          }
+          await page.setViewportSize(viewport);
+        }
         // Native download must be original bytes, not a reformatted export.
         if ((fixture.family!=='code' || fixture.name==='source.js') && fixture.family!=='slides') {
           const event=page.waitForEvent('download');
@@ -172,6 +204,8 @@ try {
           assert.deepEqual(await hostTheme(),{dark:nextTheme==='dark',theme:nextTheme});
         }
         await toolbar.locator('.fb-file-viewer-title').waitFor();
+        await assertFilesToolbarLayout(page, fixture.name + ' after theme change');
+        await assertFilesPrintMenu(page, fixture.name + ' after theme change');
         assert.equal(await toolbar.evaluate(el=>el.scrollWidth<=el.clientWidth),true,'toolbar fits viewport');
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
         if (['Budget.xlsx','report.pdf','sample-presentation.pptx','pixel.png'].includes(fixture.name)) await page.screenshot({path:`/tmp/workdeck-format-audit/${engine}-${width}-${fixture.name}.png`});

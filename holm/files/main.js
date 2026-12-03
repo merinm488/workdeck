@@ -31,22 +31,52 @@
 // Thumbnails live in their own record (thumbRef); inline only on legacy
 // records. Fetched per id and cached for the session.
 const thumbFetches = new Map();
+const thumbQueue = new Set();
+let thumbBatchScheduled = false;
+
+// Cards are rendered as a group. Coalesce their independent thumbnail lookups
+// into bounded member-authorized requests instead of racing one request per
+// card against an open preview's byte request.
+function flushThumbQueue() {
+    thumbBatchScheduled = false;
+    const ids = Array.from(thumbQueue);
+    thumbQueue.clear();
+    while (ids.length) {
+        const batch = ids.splice(0, 40);
+        fetch('/api/users?' + new URLSearchParams({ thumbs: batch.join(',') }), {
+            credentials: 'same-origin', cache: 'no-store'
+        }).then(function (response) {
+            return response.ok ? response.json() : null;
+        }).then(function (result) {
+            const thumbnails = result && result.success && result.thumbnails || {};
+            batch.forEach(function (id) {
+                thumbFetches.get(id)?.resolve(thumbnails[id] || null);
+            });
+        }).catch(function () {
+            batch.forEach(function (id) { thumbFetches.get(id)?.resolve(null); });
+        });
+    }
+}
+
+function requestThumb(id) {
+    if (!thumbFetches.has(id)) {
+        let resolve;
+        const promise = new Promise(function (done) { resolve = done; });
+        thumbFetches.set(id, { promise, resolve });
+        thumbQueue.add(id);
+        if (!thumbBatchScheduled) {
+            thumbBatchScheduled = true;
+            queueMicrotask(flushThumbQueue);
+        }
+    }
+    return thumbFetches.get(id).promise;
+}
 
 /** dataUrl | Promise<dataUrl|null> | null — sync when inline. */
 function resolveThumb(file) {
     if (!file) return null;
     if (file.thumbnail) return file.thumbnail;
-    if (!file.thumbRef) return null;
-    if (!thumbFetches.has(file.id)) {
-        thumbFetches.set(file.id,
-            fetch('/api/users?' + new URLSearchParams({ thumbs: file.id }), { credentials: 'same-origin', cache: 'no-store' })
-                .then(function (r) { return r.ok ? r.json() : null; })
-                .then(function (j) {
-                    return (j && j.success && j.thumbnails && j.thumbnails[file.id]) || null;
-                })
-                .catch(function () { return null; }));
-    }
-    return thumbFetches.get(file.id);
+    return file.thumbRef ? requestThumb(file.id) : null;
 }
 
 /** Clone icon #fb-icon-<name> from index.html. */
@@ -372,12 +402,10 @@ function applyUserData(data) {
     state.tags = data.tags || [];
     state.settings = data.settings || {};
     render();
-    if (window.fileboxThumbs) {
-        fileboxThumbs.ensureMissing(state.files, {
-            getFile: getFile,
-            onThumb: refreshFilePreview
-        });
-    }
+    // New uploads carry their thumbnail with them. Do not regenerate older
+    // cards on every visit: that used to download and decode every original
+    // file in the background, starving the actual preview request. Files
+    // without a saved thumbnail intentionally keep their fast extension tile.
 }
 
 async function loadUserData() {
@@ -1913,6 +1941,9 @@ async function init() {
 
     // When this is a file hard link, mount its viewer as soon as metadata is
     // available rather than serializing it behind /api/workdeck.
+    // Warm the small File Viewer bootstrap only for an explicit file link.
+    // Normal Files visits stay light; thumbnail work is deliberately idle-only.
+    if (directFile) window.FileboxFileViewer?.preload?.();
     let directPreviewOpened = false;
     if (directFile) {
         const file = await directFile;

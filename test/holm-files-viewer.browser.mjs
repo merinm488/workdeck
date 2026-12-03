@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile, stat, mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { assertFilesToolbarLayout, assertFilesPrintMenu } from './helpers/files-toolbar.mjs';
 const playwright = await import(process.env.PLAYWRIGHT_PATH || 'playwright');
 const browserType = process.env.FILES_VIEWER_BROWSER || 'chromium';
 const root = path.resolve(process.env.WORKDECK_UI_BUILD || '/tmp/workdeck-holm-release', 'web');
@@ -46,7 +47,7 @@ const browser=await playwright[browserType].launch({headless:true});
 const screenshots = '/tmp/workdeck-files-toolbar';
 await mkdir(screenshots,{recursive:true});
 try {
-  const scenarios = [[1280,'docx','A project brief'],[390,'odt','A simple note'],[1280,'eml','A team update'],[390,'mbox','An MBOX update'],[1280,'zip','Read me.txt'],[390,'tar','Read me.txt'],[1280,'tgz','Read me.txt'],[390,'txt','A private text preview.'],[1280,'md','Markdown preview']];
+  const scenarios = [[1280,'docx','A project brief'],[390,'odt','A simple note'],[1280,'eml','A team update'],[390,'mbox','An MBOX update'],[1280,'zip','Read me.txt'],[390,'tar','Read me.txt'],[1280,'tgz','Read me.txt'],[390,'txt','A private text preview.'],[1280,'txt','A private text preview.'],[1280,'md','Markdown preview']];
   scenarios.push([1280,'json','JSON file preview'],[390,'json','JSON file preview'],[1280,'jsonupper','Uppercase JSON preview'],[390,'jsonc','JSONC file preview'],[1280,'json5','JSON5 file preview'],[390,'invalidjson','Unfinished JSON preview']);
   const selected = process.env.FILES_VIEWER_FORMAT;
   const cases = selected ? scenarios.filter(([, ext]) => ext === selected) : scenarios;
@@ -76,6 +77,7 @@ try {
       if (!/localStorage.*sandboxed.*allow-same-origin|The operation is insecure\.|service.?worker.*sandboxed.*allow-same-origin/i.test(error.message)) errors.push(error.message);
     });
     page.on('request',request=>requests.push(request.url()));
+    await page.route('**/api/users?thumbs=*', route => route.abort('failed'));
     try {
       await page.goto(`${origin}/files/?id=file_${ext}_abcdef`,{waitUntil:'domcontentloaded',timeout:60000});
       await page.locator('#fbViewer').waitFor({state:'visible',timeout:60000});
@@ -111,6 +113,8 @@ try {
           const actual = await readFile(await download.path());
           assert.deepEqual(actual,inline[ext] || await readFile(path.join(fixtures,content[ext])),'native download preserves original bytes');
         }
+        await assertFilesToolbarLayout(page, ext);
+        await assertFilesPrintMenu(page, ext);
         assert.equal(await toolbar.evaluate(el => el.scrollWidth <= el.clientWidth),true,'toolbar does not overflow');
       } else {
         assert.equal(await page.locator('#fbViewerTitle').isVisible(),true);

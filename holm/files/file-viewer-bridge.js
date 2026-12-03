@@ -12,6 +12,11 @@ async function engine() {
 }
 
 window.FileboxFileViewer = {
+  // Start the small viewer bootstrap in parallel with the authenticated byte
+  // request. Previously `mount()` was reached only after every file byte had
+  // arrived, adding a full module round-trip to every first preview.
+  preload() { return engine(); },
+
   async mount(host, file, theme, onError, chrome) {
     const module = await engine();
     return module.mountFilesViewer(host, file, theme, (state) => {

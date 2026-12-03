@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import vm from 'node:vm';
@@ -233,7 +233,9 @@ test('Holm Files retains original manager/viewers but removes key auth and uses 
     assert.match(html, /\/files\/js\/vendor-uppy\.min\.js/);
     assert.equal(readFileSync(join(dir, 'web/files/js/vendor-uppy.min.js'), 'utf8'),
       readFileSync(new URL('../holm/files/vendor-uppy.min.js', import.meta.url), 'utf8'));
-    assert.ok(readFileSync(join(dir, 'web/files/js/vendor-esm.js'), 'utf8').includes("'/files/js/pdf.worker.min.mjs'"));
+    assert.equal(existsSync(join(dir, 'web/files/js/vendor-esm.js')), false, 'legacy PDF/PhotoSwipe bootstrap is not part of the Files home');
+    assert.equal(existsSync(join(dir, 'web/files/js/pdf.min.mjs')), false);
+    assert.match(readFileSync(join(dir, 'web/files/js/file-viewer-bridge.js'), 'utf8'), /files-viewer\.js/);
     assert.ok(readFileSync(join(dir, 'web/files/service-worker.js'), 'utf8').includes("key.startsWith('filebox-')"));
     const main = readFileSync(join(dir, 'web/files/js/main.js'), 'utf8');
     const viewer = readFileSync(join(dir, 'web/files/js/viewer.js'), 'utf8');

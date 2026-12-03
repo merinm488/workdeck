@@ -3,6 +3,15 @@
  * registry and toolbar. Unsupported/failed previews get an explicit download
  * fallback; no format silently returns to PhotoSwipe, SheetJS or old code views.
  */
+let fileViewerBridge;
+function loadFileViewerBridge() {
+    if (!fileViewerBridge) fileViewerBridge = import('/files/js/file-viewer-bridge.js').catch(function (error) {
+        fileViewerBridge = null;
+        throw error;
+    });
+    return fileViewerBridge;
+}
+
 class FileboxViewer {
     constructor() {
         this.state = null;
@@ -89,11 +98,13 @@ class FileboxViewer {
     }
 
     async renderFileViewer(file, body) {
-        if (!window.FileboxFileViewer || typeof window.FileboxFileViewer.mount !== 'function') {
-            return this.renderFallback(file, body);
-        }
+        // The bridge is itself lazy: visiting Files does not parse or fetch
+        // viewer code until a member actually opens a file.
+        const bridge = loadFileViewerBridge();
         const request = new AbortController();
         this.fileViewerRequest = request;
+        // Fetching bytes and resolving the lazy viewer bundle are independent.
+        // Begin both immediately, then mount as soon as both are ready.
         const response = await fetch(fileboxStorage.fileUrl(file.id, false), { signal: request.signal });
         if (!response.ok) throw new Error('Fetch failed (' + response.status + ')');
         const blob = await response.blob();
@@ -104,6 +115,13 @@ class FileboxViewer {
         body.replaceChildren(host);
         const dark = document.documentElement.dataset.theme === 'dark';
         let reportedError = false;
+        // Await after the byte response so a failed request can be aborted
+        // promptly, while a successful one never waits on an idle network.
+        await bridge;
+        if (request.signal.aborted || !host.isConnected) return;
+        if (!window.FileboxFileViewer || typeof window.FileboxFileViewer.mount !== 'function') {
+            return this.renderFallback(file, body);
+        }
         let controller = null;
         controller = await window.FileboxFileViewer.mount(host, localFile, dark ? 'dark' : 'light', (state) => {
             if (reportedError || request.signal.aborted || !host.isConnected || !state?.error) return;
@@ -120,6 +138,9 @@ class FileboxViewer {
         this.fileViewerController = controller;
         this.fileViewerRequest = null;
         $('fbViewer').classList.add('fb-viewer-integrated');
+        // The next open is overwhelmingly likely to use the same registry;
+        // keep its bootstrap warm without delaying initial app rendering.
+        window.FileboxFileViewer.preload?.();
     }
 
     renderFallback(file, body, message = 'Preview could not be loaded. Download the original file to open it.') {
