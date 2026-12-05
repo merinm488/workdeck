@@ -2,7 +2,8 @@
 
 A stateless app at `/preview/`, linked from `/apps` and both Workdeck **New** menus.
 It deliberately does not replace Files or create workspace records. There is no
-saved-file filter because this app has no saved files.
+saved-file filter because this app has no saved files. The Files app uses a
+separate build from this directory with additional renderers for uploaded files.
 
 ## Boundaries
 
@@ -27,13 +28,15 @@ saved-file filter because this app has no saved files.
 From the repository root:
 
 ```sh
+npm ci --prefix docs-src --ignore-scripts
 npm ci --prefix holm/preview --ignore-scripts
 node scripts/build-holm-landing.mjs /tmp/workdeck-holm-release
 holm app validate --spec-v1 /tmp/workdeck-holm-release
 ```
 
 The Holm builder calls `scripts/build-preview.mjs`. Vite emits hashed lazy
-chunks and copies only selected renderer assets to `/preview/file-viewer/`.
+chunks and copies selected renderer assets to `/preview/file-viewer/` for the
+local viewer. The separate Files integration is built under `/files/file-viewer/`.
 The archive Worker resolves its sibling WASM without a `wasmUrl` override; an
 explicit override makes Flyfish create a blob Worker, which Holm blocks. The
 browser test server reproduces Holm's same-origin-only Worker policy.

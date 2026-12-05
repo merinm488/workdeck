@@ -43,8 +43,8 @@ editor tools deliberately retain their own layouts.
 ## Reproduction
 
 ```sh
-node --test test/*.test.mjs
 node scripts/build-holm-landing.mjs /tmp/workdeck-holm-release
+node --test --test-concurrency=1 test/*.test.mjs
 holm app validate --spec-v1 /tmp/workdeck-holm-release
 
 # Playwright is installed outside the repository; CHROME is optional.

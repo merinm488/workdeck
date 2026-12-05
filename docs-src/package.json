@@ -1,7 +1,7 @@
 {
   "name": "docs",
   "version": "1.0.0",
-  "description": "Docs — a private docs app with passwordless authentication using custom keys",
+  "description": "Workdeck Docs — Markdown and plain-text documents",
   "type": "module",
   "scripts": {
     "dev": "node server/dev-server.js",

@@ -2,7 +2,7 @@ import { POSTS, revokeBlogPost, refreshPublishedBlogPost } from './blog.js';
 import { createPostRecord, slugifyTitle, uniquePostSlug } from './posts.js';
 // Suite-wide Holm workspace. Every query runs against Holm's *current member*
 // scope; never accept the legacy account hash or a member ID from the browser.
-// Other app collections will be registered here as they are migrated.
+// The dashboard aggregates the member-private collections of the workspace apps.
 const TAGS = 'workspace_tags';
 const DOCS = 'user_docs';
 const SHEETS = 'sheet_records';

@@ -126,8 +126,8 @@ accent correction and should not be used as its color baseline.
 ## Reproduce
 
 ```sh
-node --test test/*.test.mjs
 node scripts/build-holm-landing.mjs /tmp/workdeck-app-colors
+WORKDECK_UI_BUILD=/tmp/workdeck-app-colors node --test --test-concurrency=1 test/*.test.mjs
 holm app validate --spec-v1 /tmp/workdeck-app-colors
 WIDTHS=1280,390 CHECK_STATES=1 EDIT_DOCS=1 node scripts/audit-holm-theme.mjs \
   /tmp/workdeck-app-colors/web /tmp/workdeck-app-colors-report
@@ -141,8 +141,7 @@ this is not a pixel-diff baseline test.
 
 ## Boundaries
 
-Changes are Holm-only; the legacy Vercel build and existing uncommitted work
-are retained. Browser checks use local fixtures and real packaged app/editor
+This historical audit covered the Holm build, not the retained legacy Vercel build. Browser checks use local fixtures and real packaged app/editor
 code, not a signed-in production account. Live verification checks deployed
 assets, not private records or saves. No workspace records were modified.
 

@@ -8,7 +8,8 @@
  * environments:
  *
  *   development -> local JSON files 
- *   production  -> textdb.dev documents keyed by the user hash
+ *   legacy Vercel production -> textdb.dev documents keyed by the user hash
+ *   The Holm build uses its own member storage and does not bundle this module.
  *
  * The unified document shape is:
  *

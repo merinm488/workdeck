@@ -5,7 +5,7 @@
  *
  * The unified user document gains a `kanban` array of board records.
  *
- * Board record shape (columns/rows/cards/links mirror DHTMLX Kanban's
+ * Legacy board record shape (columns/rows/cards/links retain the original
  * serialize() output, so the client round-trips the widget state directly):
  *   { id, name, columns: [{ id, label, limit?, collapsed? }],
  *     rows: [{ id, label, collapsed? }],

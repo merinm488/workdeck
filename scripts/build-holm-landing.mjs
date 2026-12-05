@@ -1,9 +1,9 @@
 // Build the Holm public landing, signed-in dashboard and migrated app shells.
-// The legacy Vercel tree is read-only input; no account key or data is bundled.
+// Reuse retained frontend assets without packaging the legacy backend or account data.
 import { readFileSync, writeFileSync, mkdirSync, cpSync, rmSync, mkdtempSync, symlinkSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { operations as extraMcpOperations } from '../holm/auth/mcp-extra-contract.js';
 import { buildThemeTokens, withSuiteTheme } from '../holm/auth/theme-build.mjs';
@@ -132,7 +132,7 @@ const sheetPage = (filename) => {
       .replace('<script src="js/spreadsheet.js"></script>', '<script src="js/snapshot.js"></script><script src="js/spreadsheet.js"></script>');
     page = withSheetEditorChrome(page);
   }
-  return page.replaceAll('https://workdeck-amber-tau.vercel.app/', 'https://mer-workdeck.fazt.sh/');
+  return page;
 };
 const formPage = (filename) => {
   let page = readFileSync(join(root, 'forms', filename), 'utf8');
@@ -314,8 +314,7 @@ const icons = [...landing.matchAll(/<span class="lp-app-icon" data-icon="([a-z]+
 if (icons.length !== 11) throw new Error(`Expected 11 app cards; found ${icons.length}.`);
 for (const match of icons) {
   const template = new RegExp(`<template id="wd-icon-${match[1]}">([\\s\\S]*?)<\\/template>`).exec(source);
-  // Minutes is still an uncommitted app in the legacy tree. The public
-  // catalogue can show its icon without committing that unrelated work.
+  // The reused dashboard template may not provide a Minutes icon.
   const fallback = match[1] === 'minutes'
     ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8m-8 4h5"/></svg>'
     : null;
@@ -326,7 +325,7 @@ for (const match of icons) {
     : `<span class="lp-app-icon" data-icon="${match[1]}">${template ? template[1].trim() : fallback}</span>`;
   landing = landing.replace(match[0], icon);
 }
-// Only migrated apps link to an editor. Other showcase cards stay informational.
+// Give each retained catalogue card a link to its Holm app.
 for (const [tag, href, title] of [
   ['Focus &amp; finish', '/todo/', 'Todo'],
   ['Track &amp; move', '/kanban/', 'Kanban'],
@@ -638,6 +637,7 @@ self.addEventListener('fetch', e => {
   e.respondWith(fetch(e.request).catch(() => caches.match(e.request).then(r => r || Response.error())));
 });\n`);
 cpSync(join(root, 'public/landing.css'), join(web, 'landing.css'));
+cpSync(join(root, 'public/llms.txt'), join(web, 'llms.txt'));
 cpSync(join(root, 'public/workdeck.css'), join(web, 'workdeck.css'));
 for (const [from, to] of [
   ['public/js/themes.js', 'themes.js'],
@@ -670,7 +670,7 @@ cpSync(join(root, 'holm/auth/action-menu.js'), join(web, 'js/action-menu.js'));
 cpSync(join(root, 'holm/auth/action-menu.css'), join(web, 'action-menu.css'));
 cpSync(join(root, 'holm/auth/landing-nav.css'), join(web, 'landing-nav.css'));
 cpSync(join(root, 'holm/auth/connect-ai.js'), join(web, 'js/connect-ai.js'));
-cpSync(join(root, 'public/icons'), join(web, 'icons'), { recursive: true });
+cpSync(join(root, 'public/icons'), join(web, 'icons'), { recursive: true, filter: path => !basename(path).startsWith('.') });
 for (const [app, { icon, color }] of Object.entries(appPwa)) {
   for (const size of [32, 192]) {
     cpSync(join(root, 'holm/icons', `${icon}${size}.png`), join(web, 'icons', `${icon}${size}.png`));
@@ -865,8 +865,6 @@ try {
   writeFileSync(settingsPath, "import { useAccountMenu } from '../hooks/useAccountMenu';\n" +
     settingsSource.replace(menuHookAnchor, menuHookAnchor + '\n  useAccountMenu(isOpen, setIsOpen, buttonRef, dropdownRef);'));
   const index = readFileSync(join(root, 'docs-src/index.html'), 'utf8')
-    .replaceAll('https://docs-ecru-one.vercel.app/', 'https://mer-workdeck.fazt.sh/docs/')
-    .replaceAll('passwordless authentication using custom keys', 'Holm sign-in')
     .replace('href="/node_modules/@uiw/react-md-editor/markdown-editor.css"', 'href="/docs/assets/markdown-editor.css"')
     .replaceAll('href="/icon-192.png"', 'href="/docs/icon-192.png"');
   // CSS is imported by the Holm main.jsx and bundled by Vite; never link a

@@ -239,6 +239,9 @@ test('Holm Sheets ships same Univer UI, new member auth and reload-safe links', 
       { timeout: 150_000, maxBuffer: 500_000 });
     for (const page of ['index.html', 'editor.html', 'shared.html']) {
       const html = readFileSync(join(dir, 'web/sheets', page), 'utf8');
+      assert.doesNotMatch(html, /vercel\.app/);
+      assert.ok(html.includes('property="og:image" content="https://mer-workdeck.fazt.sh/sheets/icons/app-preview.png"'));
+      if (page !== 'shared.html') assert.ok(html.includes('href="https://mer-workdeck.fazt.sh/sheets/"'));
       if (page !== 'index.html') assert.match(html, /@univerjs\/presets@0\.25\.1/);
       if (page !== 'shared.html') assert.doesNotMatch(html, /Your Access Key|View My Key|Delete Account|sheets_user_hash|sessionStorage/);
     }

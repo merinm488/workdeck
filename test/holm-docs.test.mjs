@@ -201,7 +201,9 @@ test('Holm React Docs build preserves editor/preview and has no access-key login
     assert.match(docsWorker, /precacheAndRoute/);
     assert.doesNotMatch(docsWorker, /NavigationRoute|url:"index.html"/);
     assert.match(docsWorker, /workdeck-docs-hashed-v1/);
-    assert.doesNotMatch(index, /docs-ecru-one\.vercel|node_modules\/|Enter your Key/);
+    assert.doesNotMatch(index, /vercel\.app|node_modules\/|Enter your Key|pinning|custom keys/);
+    assert.ok(index.includes('href="https://mer-workdeck.fazt.sh/docs/"'));
+    assert.ok(index.includes('property="og:image" content="https://mer-workdeck.fazt.sh/icons/workdeck_preview.jpg"'));
     const editor = readFileSync(new URL('../docs-src/src/components/DocEditor.jsx', import.meta.url), 'utf8');
     const detail = readFileSync(new URL('../docs-src/src/components/DocDetailView.jsx', import.meta.url), 'utf8');
     assert.ok(editor.includes('MDEditor'));
