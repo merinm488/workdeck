@@ -14,15 +14,6 @@ test('Holm serves the original signed-in dashboard markup without legacy access 
     execFileSync(process.execPath, [join(root, 'scripts/build-holm-landing.mjs'), dir]);
     assert.equal(existsSync(join(dir, 'web/index.html')), false, 'static root must not bypass session routing');
     assert.equal(existsSync(join(dir, 'web/home.html')), false, 'static home must not bypass session routing');
-    const agentReference = readFileSync(join(dir, 'web/llms.txt'), 'utf8');
-    assert.equal(agentReference, readFileSync(join(root, 'public/llms.txt'), 'utf8'));
-    assert.ok(agentReference.includes('https://mer-workdeck.fazt.sh/_holm/mcp'));
-    for (const obsolete of ['vercel.app', 'WORKDECK_KEY', '/api/mcp']) {
-      assert.ok(!agentReference.includes(obsolete), `Obsolete agent guidance: ${obsolete}`);
-    }
-    const account = readFileSync(join(dir, 'web/account.html'), 'utf8');
-    assert.match(account, /access all your workspace apps/);
-    assert.doesNotMatch(account, /tools will arrive/);
     const html = readFileSync(join(dir, 'api/home.html'), 'utf8');
     const script = readFileSync(join(dir, 'web/js/workdeck.js'), 'utf8');
     const previewDoc = html.match(/<textarea id="wdPreviewFrameDoc" hidden>([\s\S]*?)<\/textarea>/)?.[1];

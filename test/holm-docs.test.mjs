@@ -101,19 +101,6 @@ test('Docs CRUD, versioning, suite tags and cross-app links are member-private',
   assert.equal(deletedTag.body.data.settings.lastOpened[doc.id], undefined);
 });
 
-test('Docs direct-link read returns only the requested member document', async () => {
-  const { member, call, put } = fixture();
-  const alice = member('alice');
-  const first = (await put(handleDocs, alice, 'createDoc', { title: 'First', content: 'small' })).body.doc;
-  await put(handleDocs, alice, 'createDoc', { title: 'Second', content: 'never transfer this' });
-  const response = await call(handleDocs, alice, 'GET', undefined, `/api/docs?doc=${first.id}`);
-  assert.equal(response.status, 200);
-  assert.equal(response.body.doc.id, first.id);
-  assert.equal(response.body.doc.content, 'small');
-  assert.equal(response.body.data, undefined);
-  assert.equal((await call(handleDocs, alice, 'GET', undefined, '/api/docs?doc=bad')).status, 404);
-});
-
 test('Docs sharing is explicitly public, read-only, revocable, and never exposes private member metadata', async () => {
   const { member, anon, put, call } = fixture();
   const alice = member('alice'), bob = member('bob');
@@ -201,18 +188,11 @@ test('Holm React Docs build preserves editor/preview and has no access-key login
     assert.match(docsWorker, /precacheAndRoute/);
     assert.doesNotMatch(docsWorker, /NavigationRoute|url:"index.html"/);
     assert.match(docsWorker, /workdeck-docs-hashed-v1/);
-    assert.doesNotMatch(index, /vercel\.app|node_modules\/|Enter your Key|pinning|custom keys/);
-    assert.ok(index.includes('href="https://mer-workdeck.fazt.sh/docs/"'));
-    assert.ok(index.includes('property="og:image" content="https://mer-workdeck.fazt.sh/icons/workdeck_preview.jpg"'));
+    assert.doesNotMatch(index, /docs-ecru-one\.vercel|node_modules\/|Enter your Key/);
     const editor = readFileSync(new URL('../docs-src/src/components/DocEditor.jsx', import.meta.url), 'utf8');
     const detail = readFileSync(new URL('../docs-src/src/components/DocDetailView.jsx', import.meta.url), 'utf8');
     assert.ok(editor.includes('MDEditor'));
     assert.ok(detail.includes('onUpdateDoc'));
-    const holmApp = readFileSync(new URL('../holm/docs-src/src/App.jsx', import.meta.url), 'utf8');
-    const holmDb = readFileSync(new URL('../holm/docs-src/src/lib/db.js', import.meta.url), 'utf8');
-    assert.match(holmApp, /loadDocDetail\(\);/);
-    assert.match(holmApp, /getDoc\(pendingDocLink\.id\)/);
-    assert.match(holmDb, /API\}\?doc=/);
     assert.ok(readFileSync(join(dir, 'web/js/wd-links.js'), 'utf8').includes("docs: 'doc'"));
     const window = { location: { origin: 'https://workdeck.test', pathname: '/home', search: '' } };
     vm.runInNewContext(readFileSync(join(dir, 'web/js/wd-links.js'), 'utf8'), { window, URL, URLSearchParams });

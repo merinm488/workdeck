@@ -11,11 +11,7 @@ import DocCard from './components/DocCard';
 import { DocListView } from './components/DocListView';
 import { DocActions } from './components/DocActions';
 import { DocTagsProvider } from './components/DocTags';
-// Start this request as soon as a direct link is recognized. The lazy component
-// remains split from the home route, while its download overlaps the document
-// request instead of starting after the whole workspace list has loaded.
-const loadDocDetail = () => import('./components/DocDetailView');
-const DocDetailView = lazy(() => loadDocDetail().then(module => ({ default: module.DocDetailView })));
+const DocDetailView = lazy(() => import('./components/DocDetailView').then(module => ({ default: module.DocDetailView })));
 import { ShareModal } from './components/ShareModal';
 const SharedDocView = lazy(() => import('./components/SharedDocView').then(module => ({ default: module.SharedDocView })));
 import { Tooltip } from './components/Tooltip';
@@ -62,15 +58,6 @@ function App() {
   // Theme state
   const { theme, systemTheme, setTheme, getEffectiveTheme } = useTheme();
 
-  // Read a hard link before starting the normal workspace request. This lets a
-  // document open fetch only itself; the list is loaded after the viewer paints.
-  const [pendingDocLink] = useState(() => {
-    const params = new URLSearchParams(window.location.search);
-    const loc = window.WDLinks?.parseLocation();
-    const id = loc?.app === 'docs' ? loc.id : params.get('doc');
-    return id ? { id, edit: params.get('edit') === '1' } : null;
-  });
-
   // Docs state
   const {
     docs,
@@ -81,7 +68,6 @@ function App() {
     isLoading,
     hasLoaded,
     loadError,
-    getDoc,
     setActiveTag,
     setSearchQuery,
     createDoc,
@@ -91,7 +77,7 @@ function App() {
     updateTag,
     deleteTag,
     refreshData
-  } = useDocs(userHash, !pendingDocLink);
+  } = useDocs(userHash);
 
   const parseDocLink = () => {
     if (window.WDLinks) {
@@ -181,6 +167,11 @@ function App() {
     }
   }, []);
 
+  const [pendingDocLink] = useState(() => {
+    const id = parseDocLink();
+    return id ? { id, edit: new URLSearchParams(window.location.search).get('edit') === '1' } : null;
+  });
+
   const [editLinkDoc, setEditLinkDoc] = useState(() => pendingDocLink?.edit ? { id: pendingDocLink.id } : null);
 
   useEffect(() => {
@@ -198,45 +189,25 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // A direct document route is latency-sensitive: request its small payload
-  // and the editor chunk now. The normal workspace request continues in the
-  // background for navigation, tags and search instead of blocking first paint.
-  useEffect(() => {
-    if (!pendingDocLink || !isAuthenticated) return;
-    let cancelled = false;
-    loadDocDetail();
-    getDoc(pendingDocLink.id).then(doc => {
-      if (cancelled) return;
-      if (!doc) throw new Error('Doc not found');
-      if (pendingDocLink.edit) {
-        setEditLinkDoc(doc);
-      } else {
-        setActiveDoc({ id: doc.id, mode: 'view', doc });
-        setIsDocViewOpen(true);
-      }
-    }).catch(error => {
-      if (cancelled) return;
-      console.error('Failed to load linked doc:', error);
-      setEditLinkDoc(null);
-      setIsDocViewOpen(false);
-      setActiveDoc(null);
-    }).finally(() => {
-      if (!cancelled) refreshData();
-    });
-    return () => { cancelled = true; };
-  }, [pendingDocLink, isAuthenticated, getDoc, refreshData]);
-
-  // If a direct lookup has not completed, retain the old list-based recovery
-  // path. This also keeps in-app mention navigation working from cached docs.
+  // Edit links need the loaded record too, including its content and tag.
+  // Leaving an ID-only stub here keeps DocDetailView in its loading state.
   useEffect(() => {
     if (!editLinkDoc || editLinkDoc.content !== undefined || !hasLoaded) return;
     setEditLinkDoc(docs.find(doc => doc.id === editLinkDoc.id) || null);
   }, [editLinkDoc, docs, hasLoaded]);
 
+  // Fill in a stubbed deep-link doc once the docs fetch has resolved.
+  // A doc that no longer exists (deleted / bad link) closes the view and
+  // falls through to the normal app.
   useEffect(() => {
     if (!isDocViewOpen || !activeDoc?.isStub || !hasLoaded) return;
     const doc = docs.find(n => n.id === activeDoc.id);
-    if (doc) setActiveDoc({ id: doc.id, mode: activeDoc.mode, doc });
+    if (doc) {
+      setActiveDoc({ id: doc.id, mode: activeDoc.mode, doc });
+    } else {
+      setIsDocViewOpen(false);
+      setActiveDoc(null);
+    }
   }, [isDocViewOpen, activeDoc, docs, hasLoaded]);
 
   /**

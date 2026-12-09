@@ -3,7 +3,7 @@
  * WORKDECK - Development Server
  * ================================================
  *
- * Legacy Express server that mirrors the Vercel layout (not Holm) on a single
+ * One Express server that mirrors the production (Vercel) layout on a single
  * origin:
  *
  *   /              -> public/index.html   (Workdeck landing page)

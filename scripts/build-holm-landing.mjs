@@ -1,14 +1,13 @@
 // Build the Holm public landing, signed-in dashboard and migrated app shells.
-// Reuse retained frontend assets without packaging the legacy backend or account data.
+// The legacy Vercel tree is read-only input; no account key or data is bundled.
 import { readFileSync, writeFileSync, mkdirSync, cpSync, rmSync, mkdtempSync, symlinkSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { operations as extraMcpOperations } from '../holm/auth/mcp-extra-contract.js';
 import { buildThemeTokens, withSuiteTheme } from '../holm/auth/theme-build.mjs';
 import { appArtwork } from '../holm/auth/app-artwork.mjs';
-import { buildPreview, buildFilesViewer } from './build-preview.mjs';
 import { withSheetEditorTheme, withSharedSheetTheme } from '../holm/sheets/theme-build.mjs';
 import { withSheetAutosave } from '../holm/sheets/autosave-build.mjs';
 import { withSharedPageTitle } from '../holm/auth/page-title-build.mjs';
@@ -132,7 +131,7 @@ const sheetPage = (filename) => {
       .replace('<script src="js/spreadsheet.js"></script>', '<script src="js/snapshot.js"></script><script src="js/spreadsheet.js"></script>');
     page = withSheetEditorChrome(page);
   }
-  return page;
+  return page.replaceAll('https://workdeck-amber-tau.vercel.app/', 'https://mer-workdeck.fazt.sh/');
 };
 const formPage = (filename) => {
   let page = readFileSync(join(root, 'forms', filename), 'utf8');
@@ -232,14 +231,6 @@ cutFiles('    <!-- Edit tags (multi-select over the shared suite tag pool) -->',
 filePage = filePage
   .replaceAll('https://releases.transloadit.com/uppy/v4.18.3/uppy.min.css', '/files/vendor-uppy.min.css')
   .replaceAll('https://releases.transloadit.com/uppy/v4.18.3/uppy.min.js', '/files/js/vendor-uppy.min.js')
-  .replace(/\s*<link rel="stylesheet" href="https:\/\/cdn\.jsdelivr\.net\/npm\/(?:photoswipe@5\.4\.4\/dist\/photoswipe\.css|@highlightjs\/cdn-assets@11\.12\.0\/styles\/github(?:-dark)?\.min\.css|video\.js@8\.24\.1\/dist\/video-js\.css)"[^>]*>/g, '')
-  .replace(/\s*<script type="module" src="js\/(?:vendor-esm|file-viewer-bridge)\.js"><\/script>/g, '')
-  .replace(/\s*<script src="js\/thumbs\.js"><\/script>/g, '')
-  // File Viewer owns all inline previews. The former Files preview and
-  // thumbnail stack pulled several large CDN libraries on every home visit,
-  // even when nobody opened or uploaded a file. Keep only Uppy, which the
-  // upload control needs, and lazy-load File Viewer when a preview is opened.
-  .replace(/\s*<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/(?:browser-image-compression@2\.0\.2\/dist\/browser-image-compression\.js|jszip@3\.10\.1\/dist\/jszip\.min\.js|docx-preview@0\.4\.1\/dist\/docx-preview\.min\.js|xlsx@0\.18\.5\/dist\/xlsx\.full\.min\.js|papaparse@5\.7\.0\/papaparse\.min\.js|marked@18\.0\.14\/lib\/marked\.umd\.js|dompurify@3\.4\.16\/dist\/purify\.min\.js|@highlightjs\/cdn-assets@11\.12\.0\/highlight\.min\.js|video\.js@8\.24\.1\/dist\/video\.min\.js)"><\/script>/g, '')
   .replaceAll('[a-z0-9]{14,}', '[A-Za-z0-9_-]{8,128}');
 let blogPage = readFileSync(join(root, 'blog/index.html'), 'utf8');
 const cutBlog = (start, end) => {
@@ -314,7 +305,8 @@ const icons = [...landing.matchAll(/<span class="lp-app-icon" data-icon="([a-z]+
 if (icons.length !== 11) throw new Error(`Expected 11 app cards; found ${icons.length}.`);
 for (const match of icons) {
   const template = new RegExp(`<template id="wd-icon-${match[1]}">([\\s\\S]*?)<\\/template>`).exec(source);
-  // The reused dashboard template may not provide a Minutes icon.
+  // Minutes is still an uncommitted app in the legacy tree. The public
+  // catalogue can show its icon without committing that unrelated work.
   const fallback = match[1] === 'minutes'
     ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8m-8 4h5"/></svg>'
     : null;
@@ -325,7 +317,7 @@ for (const match of icons) {
     : `<span class="lp-app-icon" data-icon="${match[1]}">${template ? template[1].trim() : fallback}</span>`;
   landing = landing.replace(match[0], icon);
 }
-// Give each retained catalogue card a link to its Holm app.
+// Only migrated apps link to an editor. Other showcase cards stay informational.
 for (const [tag, href, title] of [
   ['Focus &amp; finish', '/todo/', 'Todo'],
   ['Track &amp; move', '/kanban/', 'Kanban'],
@@ -349,11 +341,8 @@ for (const [tag, href, title] of [
   landing = landing.replace(marker, marker + `<a class="lp-app-open"${openId} href="${openHref}">Open ${title} ↗</a>`);
 }
 const appsHeading = `<div class="lp-apps-heading"><div><div class="lp-section-index">01 / THE TOOLKIT</div><h2 id="lp-apps-title">Meet your <em>workspace.</em></h2><p>Different tools for different moments. Explore what belongs in your deck.</p></div><span class="lp-apps-count">11 tools · one home</span></div>`;
-// Preview is Holm-only and stateless; leave the legacy catalogue input untouched.
-const previewCard = `<article class="lp-app-card" style="--lp-color:#0d9488;--lp-tint:rgba(13,148,136,.12)"><span class="lp-app-icon lp-app-icon--pwa" data-icon="preview"><img src="${appArtwork.preview}" width="192" height="192" alt="" loading="lazy" decoding="async"></span><span class="lp-app-number">12</span><h3>Preview</h3><p>Explore documents, emails and archives locally. A new viewer to try, without changing your files.</p><span class="lp-app-tag">Open &amp; explore · Beta</span><a class="lp-app-open" href="/preview/">Open Preview ↗</a></article>`;
-landing = landing.replace('<div class="lp-app-end">', previewCard + '<div class="lp-app-end">');
 const appsToolbar = `<div class="lp-catalog-toolbar">
-                        <h1 id="lp-apps-title">All apps <span id="lp-apps-count">12</span></h1>
+                        <h1 id="lp-apps-title">All apps <span id="lp-apps-count">11</span></h1>
                         <div class="lp-catalog-controls">
                             <label class="lp-catalog-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><span class="lp-sr-only">Search apps</span><input id="lp-app-search" type="search" placeholder="Search apps" autocomplete="off"></label>
                             <div class="lp-view-switch" role="group" aria-label="App display">
@@ -632,12 +621,11 @@ self.addEventListener('fetch', e => {
   // Nested apps own their own service workers and caches. Never intercept
   // their navigations or assets from the site-wide landing worker.
   if (url.origin !== self.location.origin || e.request.method !== 'GET' || e.request.mode === 'navigate' ||
-      ['/docs/', '/sheets/', '/files/', '/todo/', '/calendar/', '/kanban/', '/minutes/', '/forms/', '/slides/', '/draw/', '/blog/', '/preview/'].some(path => url.pathname.startsWith(path)) ||
+      ['/docs/', '/sheets/', '/files/', '/todo/', '/calendar/', '/kanban/', '/minutes/', '/forms/', '/slides/', '/draw/', '/blog/'].some(path => url.pathname.startsWith(path)) ||
       url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/')) return;
   e.respondWith(fetch(e.request).catch(() => caches.match(e.request).then(r => r || Response.error())));
 });\n`);
 cpSync(join(root, 'public/landing.css'), join(web, 'landing.css'));
-cpSync(join(root, 'public/llms.txt'), join(web, 'llms.txt'));
 cpSync(join(root, 'public/workdeck.css'), join(web, 'workdeck.css'));
 for (const [from, to] of [
   ['public/js/themes.js', 'themes.js'],
@@ -670,7 +658,7 @@ cpSync(join(root, 'holm/auth/action-menu.js'), join(web, 'js/action-menu.js'));
 cpSync(join(root, 'holm/auth/action-menu.css'), join(web, 'action-menu.css'));
 cpSync(join(root, 'holm/auth/landing-nav.css'), join(web, 'landing-nav.css'));
 cpSync(join(root, 'holm/auth/connect-ai.js'), join(web, 'js/connect-ai.js'));
-cpSync(join(root, 'public/icons'), join(web, 'icons'), { recursive: true, filter: path => !basename(path).startsWith('.') });
+cpSync(join(root, 'public/icons'), join(web, 'icons'), { recursive: true });
 for (const [app, { icon, color }] of Object.entries(appPwa)) {
   for (const size of [32, 192]) {
     cpSync(join(root, 'holm/icons', `${icon}${size}.png`), join(web, 'icons', `${icon}${size}.png`));
@@ -802,14 +790,11 @@ for (const app of ['sheets', 'forms', 'slides', 'draw']) {
 cpSync(join(root, 'files/styles.css'), join(web, 'files/styles.css'));
 cpSync(join(root, 'files/icons'), join(web, 'files/icons'), { recursive: true });
 cpSync(join(root, 'holm/files/config.js'), join(web, 'files/config/config.js'));
-for (const file of ['auth.js', 'storage.js', 'main.js', 'viewer.js', 'uploads.js', 'file-viewer-bridge.js'])
+for (const file of ['auth.js', 'storage.js', 'main.js', 'viewer.js', 'uploads.js', 'vendor-esm.js'])
   cpSync(join(root, 'holm/files', file), join(web, 'files/js', file));
-buildFilesViewer(root, join(web, 'files/file-viewer'));
-for (const file of ['themes.js', 'pwa.js'])
+for (const file of ['themes.js', 'thumbs.js', 'pwa.js'])
   cpSync(join(root, 'files/js', file), join(web, 'files/js', file));
-// Legacy thumbnail/PDF bundles are no longer loaded by Files. File Viewer
-// supplies self-hosted format renderers only when the member opens a preview.
-for (const file of ['vendor-uppy.min.js'])
+for (const file of ['vendor-uppy.min.js', 'pdf.min.mjs', 'pdf.worker.min.mjs'])
   cpSync(join(root, 'holm/files', file), join(web, 'files/js', file));
 for (const file of ['vendor-uppy.min.css', 'UPPY-LICENSE.txt', 'PDFJS-LICENSE.txt'])
   cpSync(join(root, 'holm/files', file), join(web, 'files', file));
@@ -865,6 +850,8 @@ try {
   writeFileSync(settingsPath, "import { useAccountMenu } from '../hooks/useAccountMenu';\n" +
     settingsSource.replace(menuHookAnchor, menuHookAnchor + '\n  useAccountMenu(isOpen, setIsOpen, buttonRef, dropdownRef);'));
   const index = readFileSync(join(root, 'docs-src/index.html'), 'utf8')
+    .replaceAll('https://docs-ecru-one.vercel.app/', 'https://mer-workdeck.fazt.sh/docs/')
+    .replaceAll('passwordless authentication using custom keys', 'Holm sign-in')
     .replace('href="/node_modules/@uiw/react-md-editor/markdown-editor.css"', 'href="/docs/assets/markdown-editor.css"')
     .replaceAll('href="/icon-192.png"', 'href="/docs/icon-192.png"');
   // CSS is imported by the Holm main.jsx and bundled by Vite; never link a
@@ -905,5 +892,4 @@ cpSync(join(root, 'holm/draw/api.js'), join(output, 'api/draw.js'));
 cpSync(join(root, 'holm/files/api.js'), join(output, 'api/filebox.js'));
 cpSync(join(root, 'holm/blog/api.js'), join(output, 'api/blog.js'));
 cpSync(join(root, 'holm/blog/posts.js'), join(output, 'api/posts.js'));
-buildPreview(root, join(web, 'preview'));
-console.log(`Holm landing, account, Todo, Kanban, Minutes, Calendar, Docs, Sheets, Forms, Slides, Draw, Files, Blog and Preview package: ${output}`);
+console.log(`Holm landing, account, Todo, Kanban, Minutes, Calendar, Docs, Sheets, Forms, Slides, Draw, Files and Blog package: ${output}`);

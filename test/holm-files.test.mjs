@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import vm from 'node:vm';
@@ -89,19 +89,6 @@ test('Files uploads/reads are member-private; no access key, client path, or cac
   assert.equal(Buffer.from(await response.arrayBuffer()).toString(), '<script>fetch("/api/workdeck")</script>');
   assert.equal((await call(handleFilebox, alice, 'GET', undefined, `/api/filebox?fileId=${file.id}&dl=1`)).headers.get('content-disposition').startsWith('attachment'), true);
   assert.equal((await json(handleWorkspace, bob)).body.data.files.length, 0);
-});
-
-test('Files direct-link metadata read returns only the requested member file', async () => {
-  const { member, json, upload } = fixture();
-  const alice = member('alice');
-  const first = (await upload(alice, { name: 'first.txt' })).body.file;
-  await upload(alice, { name: 'second.txt' });
-  const result = await json(handleFilebox, alice, 'GET', undefined, `/api/filebox?meta=${first.id}`);
-  assert.equal(result.status, 200);
-  assert.equal(result.body.file.id, first.id);
-  assert.equal(result.body.file.name, 'first.txt');
-  assert.equal(result.body.files, undefined);
-  assert.equal((await json(handleFilebox, alice, 'GET', undefined, '/api/filebox?meta=bad')).status, 404);
 });
 
 test('Files retries and post-commit lookups reuse one member-private upload', async () => {
@@ -233,17 +220,12 @@ test('Holm Files retains original manager/viewers but removes key auth and uses 
     assert.match(html, /\/files\/js\/vendor-uppy\.min\.js/);
     assert.equal(readFileSync(join(dir, 'web/files/js/vendor-uppy.min.js'), 'utf8'),
       readFileSync(new URL('../holm/files/vendor-uppy.min.js', import.meta.url), 'utf8'));
-    assert.equal(existsSync(join(dir, 'web/files/js/vendor-esm.js')), false, 'legacy PDF/PhotoSwipe bootstrap is not part of the Files home');
-    assert.equal(existsSync(join(dir, 'web/files/js/pdf.min.mjs')), false);
-    assert.match(readFileSync(join(dir, 'web/files/js/file-viewer-bridge.js'), 'utf8'), /files-viewer\.js/);
+    assert.ok(readFileSync(join(dir, 'web/files/js/vendor-esm.js'), 'utf8').includes("'/files/js/pdf.worker.min.mjs'"));
     assert.ok(readFileSync(join(dir, 'web/files/service-worker.js'), 'utf8').includes("key.startsWith('filebox-')"));
     const main = readFileSync(join(dir, 'web/files/js/main.js'), 'utf8');
     const viewer = readFileSync(join(dir, 'web/files/js/viewer.js'), 'utf8');
     assert.doesNotMatch(main, /getFileboxUserHash|sessionStorage|fbViewKeyBtn|fbKeyModal|fbSidebarClose/);
     assert.ok(viewer.includes("params.set('id', fileId)"));
-    assert.match(main, /fileboxStorage\.loadFileMeta\(directFileId\)/);
-    assert.match(main, /fileboxViewer\.open\(file\)/);
-    assert.match(readFileSync(new URL('../holm/files/storage.js', import.meta.url), 'utf8'), /\?meta=/);
     const window = { location: { origin: 'https://workdeck.test', pathname: '/home', search: '' } };
     vm.runInNewContext(readFileSync(join(dir, 'web/js/wd-links.js'), 'utf8'), { window, URL, URLSearchParams });
     const href = window.WDLinks.url('filebox', 'record_abcdef123');

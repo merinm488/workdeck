@@ -1,7 +1,8 @@
 /**
- * Docs client for the legacy Express/Vercel build. It talks to /api/docs,
- * not directly to TextDB. The Holm build overlays this file with its
- * member-session adapter from holm/docs-src/src/lib/db.js.
+ * TextDB Client
+ *
+ * This module communicates with the TextDB backend via REST API
+ * All data is stored as JSON files on the server
  */
 
 const API_BASE = '/api/docs';

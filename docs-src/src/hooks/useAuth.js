@@ -3,8 +3,7 @@ import { generateHash, isValidKey, normalizeKey } from '../lib/cryptoUtils';
 
 /**
  * Authentication Hook
- * Manages legacy key-based login/account creation via the Workdeck API.
- * The Holm build overlays this hook with native member-session handling.
+ * Manages login, account creation via TextDB API
  */
 export function useAuth() {
   // Initialize synchronously from sessionStorage so a returning user's first

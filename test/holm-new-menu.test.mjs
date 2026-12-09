@@ -75,15 +75,6 @@ function creationHarness(fetch) {
   return { createFile, opened, errors, state };
 }
 
-test('New Preview launches the local-only app without creating a record or attaching a tag', async () => {
-  const harness = creationHarness(() => assert.fail('Preview must not access the workspace API'));
-  harness.state.activeTag = 'private-project';
-  await harness.createFile('preview');
-  assert.deepEqual(harness.opened, ['/preview/']);
-  assert.deepEqual(harness.errors, []);
-  assert.equal(ui.apps.find(app => app.id === 'preview').localOnly, true);
-});
-
 test('every server-created New entry opens the exact inserted record, regardless of list order', async () => {
   const workspace = newFileWorkspace();
   const tag = (await workspace.create('createTag', { name: 'Project' })).data.tags[0];
@@ -148,7 +139,7 @@ test('failed or incomplete creation never opens an existing file', async () => {
 });
 
 test('all app menus share the catalogue artwork, labels and filter selection', () => {
-  assert.equal(ui.apps.length, 12);
+  assert.equal(ui.apps.length, 11);
   assert.deepEqual(Object.keys(appArtwork).sort(), Array.from(ui.apps, app => app.id).sort());
   for (const app of ui.apps) for (const selected of [false, true]) {
     const item = ui.buildAppMenuItem(app, selected);

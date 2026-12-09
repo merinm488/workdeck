@@ -14,16 +14,6 @@ class FileboxStorage {
     } catch (error) { console.error('[FILES] Load error:', error); return null; }
   }
   signIn() { location.assign('/auth/login?redirect=' + encodeURIComponent(location.pathname + location.search)); }
-  async loadFileMeta(fileId) {
-    try {
-      const response = await (window.WDBoot?.fetch || fetch)(this.apiEndpoint + '?meta=' + encodeURIComponent(fileId), {
-        credentials: 'same-origin', cache: 'no-store',
-      });
-      if (response.status === 401) { this.signIn(); return null; }
-      const result = await response.json();
-      return response.ok && result.success ? result.file : null;
-    } catch (error) { console.error('[FILES] Metadata load error:', error); return null; }
-  }
   async uploadFile(opts) {
     try {
       const response = await (window.WDBoot?.fetch || fetch)(this.apiEndpoint, { method: 'PUT', credentials: 'same-origin',

@@ -59,14 +59,6 @@ export async function handleFilebox(request, env) {
   if (!env.holm.auth.getMember()) return fail('Sign in to continue.', 401);
   const ds = env.holm.app.member.ds;
   if (request.method === 'GET') {
-    // Direct Files links only need a small metadata record to start the viewer.
-    // Do not make them wait for the complete Workdeck folder/file listing.
-    const metaId = url.searchParams.get('meta');
-    if (metaId !== null) {
-      if (!validId(metaId)) return fail('File not found', 404);
-      const file = ds.findOne(FILES, metaId);
-      return file ? json({ success: true, file }) : fail('File not found', 404);
-    }
     const uploadId = url.searchParams.get('uploadId');
     if (uploadId !== null) {
       if (!validId(uploadId)) return fail('Invalid upload ID.', 400);

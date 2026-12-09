@@ -14,7 +14,7 @@ const server = createServer(async (req, res) => {
     if (!file.startsWith(root + '/')) throw Error('Invalid path');
     file = pageFixture(root, file);
     if ((await stat(file)).isDirectory()) file = path.join(file, 'index.html');
-    res.setHeader('Content-Type', ({ '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' })[path.extname(file)] || 'application/octet-stream');
+    res.setHeader('Content-Type', ({ '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.png': 'image/png' })[path.extname(file)] || 'application/octet-stream');
     res.end(await readFile(file));
   } catch { res.writeHead(404).end('Missing'); }
 });
@@ -26,7 +26,7 @@ try {
   await catalogue.goto(`${origin}/apps.html`);
   const artwork = await catalogue.locator('.lp-app-icon[data-icon] img').evaluateAll(images =>
     Object.fromEntries(images.map(image => [image.parentElement.dataset.icon, image.getAttribute('src')])));
-  assert.equal(Object.keys(artwork).length, 12, 'catalogue has artwork for all apps');
+  assert.equal(Object.keys(artwork).length, 11, 'catalogue has artwork for all apps');
   await catalogue.close();
   for (const theme of ['dark', 'light']) for (const viewport of [{width:1280,height:900}, {width:390,height:844}, {width:320,height:480}]) {
     const context = await browser.newContext({ viewport, serviceWorkers: 'block' });
@@ -62,7 +62,7 @@ try {
         const menu = page.locator(menuId);
         await menu.waitFor({state:'visible'});
         const items = menu.locator('[data-app]');
-        assert.equal(await items.count(), 12);
+        assert.equal(await items.count(), 11);
         for (const item of await items.all()) await assertArtwork(item, await item.getAttribute('data-app'), 48);
         const minutes = menu.getByRole('button', {name:'Minutes',exact:true});
         assert.equal(await minutes.count(), 1);
@@ -78,10 +78,6 @@ try {
         assert.equal(writes.length, before, 'opening the app-owned modal creates no file');
         assert.equal(await page.evaluate(() => window.openedFiles.at(-1)), '/minutes/?new=1');
         assert.equal(page.url(), homeURL);
-        await page.locator(trigger).click();
-        await menu.locator('[data-app="preview"] img').click();
-        assert.equal(await page.evaluate(() => window.openedFiles.at(-1)), '/preview/');
-        assert.equal(writes.length, before, 'Preview does not create or upload a workspace file');
       }
       if (!await page.locator('#filterChooserBtn').isVisible()) await page.getByRole('button', {name:'Open sidebar', exact:true}).click();
       await page.locator('#filterChooserBtn').click();
@@ -100,7 +96,7 @@ try {
       assert.equal(await filter.locator('[data-app="minutes"] .wd-filter-check-slot svg').count(), 1);
       await page.screenshot({path:`${output}/${theme}-${viewport.width}-filter.png`});
       assert.deepEqual(errors, []);
-      console.log(`PASS ${theme} ${viewport.width}px: 12 catalogue icons in both New menus and 11 saved-file filters, selected filter artwork, Minutes modal route without eager creation`);
+      console.log(`PASS ${theme} ${viewport.width}px: all 11 catalogue icons in both New menus and the filter, selected filter artwork, Minutes modal route without eager creation`);
     } finally { await context.close(); }
   }
 } finally { await browser.close(); server.close(); }

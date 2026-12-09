@@ -210,10 +210,6 @@ const WD_APPS = [
         editorParam: 'id',
         create: null,
         contentSearch: false
-    },
-    {
-        id: 'preview', name: 'Preview', label: 'Preview', accent: 'filebox', icon: 'filebox',
-        route: '/preview/', create: null, contentSearch: false, localOnly: true
     }
 ];
 
@@ -872,8 +868,7 @@ function buildAppMenuItem(app, selected) {
 
 
 function renderNewMenus() {
-    // Stateless tools launch here, but never appear as filters for saved files.
-    const items = WD_APPS.map(function (app) { return buildAppMenuItem(app, false); });
+    const items = WD_APPS.filter(function (app) { return ['todo', 'kanban', 'minutes', 'calendar', 'docs', 'sheets', 'forms', 'slides', 'draw', 'filebox', 'blog'].includes(app.id); }).map(function (app) { return buildAppMenuItem(app, false); });
     $('newDropdown').replaceChildren(...items);
     $('emptyNewDropdown').replaceChildren(...items.map(function (item) { return item.cloneNode(true); }));
 }
